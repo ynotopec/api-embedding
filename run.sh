@@ -68,8 +68,12 @@ if (( ${#SERVED_MODEL_NAMES[@]} > 0 )); then
   ARGS+=(--served-model-name "${SERVED_MODEL_NAMES[@]}")
 fi
 
+# Pass the key via environment, never as a CLI argument: argv is world-readable
+# through `ps -ef` / /proc/<pid>/cmdline, while the environment is readable only
+# by the process owner and root (/proc/<pid>/environ). vLLM reads VLLM_API_KEY
+# natively (same semantics as --api-key, comma-separated list supported).
 if [[ -n "$API_KEY" ]]; then
-  ARGS+=(--api-key "$API_KEY")
+  export VLLM_API_KEY="$API_KEY"
 fi
 
 OPTIONAL_VALUE_ARGS=(

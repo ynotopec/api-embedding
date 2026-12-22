@@ -48,7 +48,10 @@ MODEL_ID=BAAI/bge-m3
 ```
 
 Il peut s'agir d'un identifiant Hugging Face ou d'un chemin local accepté par
-vLLM. `API_KEY`, `MODEL_ALIAS` et `SERVED_MODEL_NAME` sont optionnels. Lorsque
+vLLM. `API_KEY`, `MODEL_ALIAS` et `SERVED_MODEL_NAME` sont optionnels. `API_KEY`
+est transmis à vLLM via la variable d'environnement `VLLM_API_KEY`, jamais en
+argument de ligne de commande : la clé n'apparaît donc pas dans `ps -ef` /
+`/proc/<pid>/cmdline`. Lorsque
 `SERVED_MODEL_NAME` et `MODEL_ALIAS` sont tous les deux renseignés, le lanceur
 les transmet tous les deux à vLLM (dans cet ordre) : les clients peuvent donc
 utiliser l'un ou l'autre. Si les deux valeurs sont identiques, le nom n'est
