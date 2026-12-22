@@ -121,30 +121,42 @@ uv pip install -U pip setuptools wheel packaging
 
 echo "==> Installing vLLM CUDA ${CUDA_VERSION}..."
 export UV_INDEX_STRATEGY=unsafe-best-match
-# Prefer stable releases. Pre-releases remain eligible for other dependencies
-# only when no stable candidate exists or a requirement explicitly requests one;
-# the version check below rejects a pre-release of Transformers itself.
-export UV_PRERELEASE=if-necessary-or-explicit
+# Prefer stable releases. uv's `if-necessary` mode falls back to pre-releases
+# only when no stable candidate satisfies the active constraints, including
+# explicit pre-release pins. The version check below rejects a pre-release of
+# Transformers itself. (`if-necessary-or-explicit` is deprecated in uv.)
+export UV_PRERELEASE=if-necessary
 export UV_TORCH_BACKEND="cu${CUDA_VERSION}"
 
 uv pip install -U \
   "$VLLM_WHEEL" \
   "$TRANSFORMERS_SPEC" \
-  "huggingface_hub[cli]" \
+  "huggingface-hub" \
   --torch-backend "cu${CUDA_VERSION}" \
   --index-strategy unsafe-best-match \
-  --prerelease if-necessary-or-explicit \
+  --prerelease if-necessary \
   --extra-index-url "https://download.pytorch.org/whl/cu${CUDA_VERSION}" \
   --extra-index-url "https://pypi.org/simple"
 
 echo "==> Installing helper packages..."
-uv pip install -U \
-  "$TRANSFORMERS_SPEC" \
-  "huggingface_hub[cli]" \
-  hf_transfer \
-  requests \
-  openai \
+# This resolution runs independently of the vLLM install above. Pin numpy to
+# the version the vLLM stack resolved (numba requires numpy<2.3,
+# mistral-common numpy<2.4); a blanket -U would otherwise drift to the latest
+# numpy and leave the environment inconsistent. The `hf` CLI ships in
+# huggingface-hub itself since 2.x (the `cli` extra no longer exists).
+HELPER_REQS=(
+  "$TRANSFORMERS_SPEC"
+  "huggingface-hub"
+  hf_transfer
+  requests
+  openai
   orjson
+)
+NUMPY_PIN="$(uv pip freeze 2>/dev/null | grep -i '^numpy==' || true)"
+if [[ -n "$NUMPY_PIN" ]]; then
+  HELPER_REQS+=("$NUMPY_PIN")
+fi
+uv pip install -U "${HELPER_REQS[@]}"
 
 # `uv pip install` resolves each invocation independently. Keep the helper
 # upgrade from replacing the huggingface-hub version required by transformers,
